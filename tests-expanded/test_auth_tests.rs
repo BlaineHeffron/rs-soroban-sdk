@@ -59,7 +59,7 @@ impl<'a> ContractAClient<'a> {
     /// of `Address::require_auth` and `Address::require_auth_for_args` to
     /// pass.
     ///
-    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    /// See `soroban_sdk::Env::set_auths` for more details and examples.
     pub fn mock_auths(&self, mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>]) -> Self {
         Self {
             env: self.env.clone(),
@@ -71,22 +71,10 @@ impl<'a> ContractAClient<'a> {
             allow_non_root_auth: false,
         }
     }
-    /// Return a client that mocks authorization from an address for all
-    /// calls made through the returned client.
+    /// Mock authorization from `address` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
     ///
-    /// This is a convenience wrapper around `mock_auths` for the common
-    /// case where the call to `Address::require_auth` authorizes the same
-    /// arguments as the generated client method invocation. It only mocks
-    /// the root invocation, synthesizes auth arguments from the generated
-    /// method's own arguments, and does not mock nested sub-invocations or
-    /// custom `require_auth_for_args` arguments.
-    ///
-    /// This replaces any previously configured `set_auths`, `mock_auths`,
-    /// or `mock_all_auths` behavior on the returned client. The
-    /// authorizing address is retained on that returned client for all
-    /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-    /// when a call needs custom auth arguments, nested sub-invocations, or
-    /// real authorization entries.
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
     pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
         let mut authorizers = self.authorizers.clone();
         authorizers.push(address);
@@ -100,22 +88,10 @@ impl<'a> ContractAClient<'a> {
             allow_non_root_auth: false,
         }
     }
-    /// Return a client that mocks authorization from multiple addresses
-    /// for all calls made through the returned client.
+    /// Mock authorization from `addresses` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
     ///
-    /// This is a convenience wrapper around `mock_auths` for the common
-    /// case where calls to `Address::require_auth` authorize the same
-    /// arguments as the generated client method invocation. It only mocks
-    /// the root invocation, synthesizes auth arguments from the generated
-    /// method's own arguments, and does not mock nested sub-invocations or
-    /// custom `require_auth_for_args` arguments.
-    ///
-    /// This replaces any previously configured `set_auths`, `mock_auths`,
-    /// or `mock_all_auths` behavior on the returned client. The
-    /// authorizing addresses are retained on that returned client for all
-    /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-    /// when a call needs custom auth arguments, nested sub-invocations, or
-    /// real authorization entries.
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
     pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
         let mut authorizers = self.authorizers.clone();
         authorizers.extend_from_slice(addresses);
@@ -1331,7 +1307,7 @@ mod test_a {
             /// of `Address::require_auth` and `Address::require_auth_for_args` to
             /// pass.
             ///
-            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            /// See `soroban_sdk::Env::set_auths` for more details and examples.
             pub fn mock_auths(
                 &self,
                 mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>],
@@ -1346,22 +1322,10 @@ mod test_a {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from an address for all
-            /// calls made through the returned client.
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where the call to `Address::require_auth` authorizes the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing address is retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.push(address);
@@ -1375,22 +1339,10 @@ mod test_a {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from multiple addresses
-            /// for all calls made through the returned client.
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where calls to `Address::require_auth` authorize the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing addresses are retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.extend_from_slice(addresses);
@@ -1669,7 +1621,7 @@ mod test_a {
             /// of `Address::require_auth` and `Address::require_auth_for_args` to
             /// pass.
             ///
-            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            /// See `soroban_sdk::Env::set_auths` for more details and examples.
             pub fn mock_auths(
                 &self,
                 mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>],
@@ -1684,22 +1636,10 @@ mod test_a {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from an address for all
-            /// calls made through the returned client.
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where the call to `Address::require_auth` authorizes the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing address is retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.push(address);
@@ -1713,22 +1653,10 @@ mod test_a {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from multiple addresses
-            /// for all calls made through the returned client.
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where calls to `Address::require_auth` authorize the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing addresses are retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.extend_from_slice(addresses);
@@ -2175,7 +2103,7 @@ impl<'a> ContractBClient<'a> {
     /// of `Address::require_auth` and `Address::require_auth_for_args` to
     /// pass.
     ///
-    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    /// See `soroban_sdk::Env::set_auths` for more details and examples.
     pub fn mock_auths(&self, mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>]) -> Self {
         Self {
             env: self.env.clone(),
@@ -2187,22 +2115,10 @@ impl<'a> ContractBClient<'a> {
             allow_non_root_auth: false,
         }
     }
-    /// Return a client that mocks authorization from an address for all
-    /// calls made through the returned client.
+    /// Mock authorization from `address` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
     ///
-    /// This is a convenience wrapper around `mock_auths` for the common
-    /// case where the call to `Address::require_auth` authorizes the same
-    /// arguments as the generated client method invocation. It only mocks
-    /// the root invocation, synthesizes auth arguments from the generated
-    /// method's own arguments, and does not mock nested sub-invocations or
-    /// custom `require_auth_for_args` arguments.
-    ///
-    /// This replaces any previously configured `set_auths`, `mock_auths`,
-    /// or `mock_all_auths` behavior on the returned client. The
-    /// authorizing address is retained on that returned client for all
-    /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-    /// when a call needs custom auth arguments, nested sub-invocations, or
-    /// real authorization entries.
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
     pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
         let mut authorizers = self.authorizers.clone();
         authorizers.push(address);
@@ -2216,22 +2132,10 @@ impl<'a> ContractBClient<'a> {
             allow_non_root_auth: false,
         }
     }
-    /// Return a client that mocks authorization from multiple addresses
-    /// for all calls made through the returned client.
+    /// Mock authorization from `addresses` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
     ///
-    /// This is a convenience wrapper around `mock_auths` for the common
-    /// case where calls to `Address::require_auth` authorize the same
-    /// arguments as the generated client method invocation. It only mocks
-    /// the root invocation, synthesizes auth arguments from the generated
-    /// method's own arguments, and does not mock nested sub-invocations or
-    /// custom `require_auth_for_args` arguments.
-    ///
-    /// This replaces any previously configured `set_auths`, `mock_auths`,
-    /// or `mock_all_auths` behavior on the returned client. The
-    /// authorizing addresses are retained on that returned client for all
-    /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-    /// when a call needs custom auth arguments, nested sub-invocations, or
-    /// real authorization entries.
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
     pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
         let mut authorizers = self.authorizers.clone();
         authorizers.extend_from_slice(addresses);
@@ -3049,7 +2953,7 @@ mod test_b {
             /// of `Address::require_auth` and `Address::require_auth_for_args` to
             /// pass.
             ///
-            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            /// See `soroban_sdk::Env::set_auths` for more details and examples.
             pub fn mock_auths(
                 &self,
                 mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>],
@@ -3064,22 +2968,10 @@ mod test_b {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from an address for all
-            /// calls made through the returned client.
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where the call to `Address::require_auth` authorizes the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing address is retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.push(address);
@@ -3093,22 +2985,10 @@ mod test_b {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from multiple addresses
-            /// for all calls made through the returned client.
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where calls to `Address::require_auth` authorize the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing addresses are retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.extend_from_slice(addresses);
@@ -3387,7 +3267,7 @@ mod test_b {
             /// of `Address::require_auth` and `Address::require_auth_for_args` to
             /// pass.
             ///
-            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            /// See `soroban_sdk::Env::set_auths` for more details and examples.
             pub fn mock_auths(
                 &self,
                 mock_auths: &'a [soroban_sdk::testutils::MockAuth<'a>],
@@ -3402,22 +3282,10 @@ mod test_b {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from an address for all
-            /// calls made through the returned client.
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where the call to `Address::require_auth` authorizes the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing address is retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.push(address);
@@ -3431,22 +3299,10 @@ mod test_b {
                     allow_non_root_auth: false,
                 }
             }
-            /// Return a client that mocks authorization from multiple addresses
-            /// for all calls made through the returned client.
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
             ///
-            /// This is a convenience wrapper around `mock_auths` for the common
-            /// case where calls to `Address::require_auth` authorize the same
-            /// arguments as the generated client method invocation. It only mocks
-            /// the root invocation, synthesizes auth arguments from the generated
-            /// method's own arguments, and does not mock nested sub-invocations or
-            /// custom `require_auth_for_args` arguments.
-            ///
-            /// This replaces any previously configured `set_auths`, `mock_auths`,
-            /// or `mock_all_auths` behavior on the returned client. The
-            /// authorizing addresses are retained on that returned client for all
-            /// subsequent calls made through it. Use `mock_auths` or `set_auths`
-            /// when a call needs custom auth arguments, nested sub-invocations, or
-            /// real authorization entries.
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
             pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
                 let mut authorizers = self.authorizers.clone();
                 authorizers.extend_from_slice(addresses);
