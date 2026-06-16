@@ -29,6 +29,11 @@ impl ContractA {
         a.require_auth();
         2
     }
+    pub fn fn_multi(a: Address, b: Address) -> u64 {
+        a.require_auth();
+        b.require_auth();
+        3
+    }
 }
 #[doc(hidden)]
 #[allow(non_snake_case)]
@@ -43,6 +48,21 @@ impl ContractA {
     #[allow(non_snake_case)]
     pub const fn spec_xdr_fn1() -> [u8; 44usize] {
         *b"\0\0\0\0\0\0\0\0\0\0\0\x03fn1\0\0\0\0\x01\0\0\0\0\0\0\0\x01a\0\0\0\0\0\0\x13\0\0\0\x01\0\0\0\x06"
+    }
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
+pub mod __ContractA__fn_multi__spec {
+    #[doc(hidden)]
+    #[allow(non_snake_case)]
+    #[allow(non_upper_case_globals)]
+    #[link_section = "contractspecv0"]
+    pub static __SPEC_XDR_FN_FN_MULTI: [u8; 64usize] = super::ContractA::spec_xdr_fn_multi();
+}
+impl ContractA {
+    #[allow(non_snake_case)]
+    pub const fn spec_xdr_fn_multi() -> [u8; 64usize] {
+        *b"\0\0\0\0\0\0\0\0\0\0\0\x08fn_multi\0\0\0\x02\0\0\0\0\0\0\0\x01a\0\0\0\0\0\0\x13\0\0\0\0\0\0\0\x01b\0\0\0\0\0\0\x13\0\0\0\x01\0\0\0\x06"
     }
 }
 impl<'a> ContractAClient<'a> {
@@ -79,12 +99,57 @@ impl<'a> ContractAClient<'a> {
         );
         res
     }
+    pub fn fn_multi(&self, a: &Address, b: &Address) -> u64 {
+        use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let res = self.env.invoke_contract(
+            &self.address,
+            &{
+                #[allow(deprecated)]
+                const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn_multi");
+                SYMBOL
+            },
+            ::soroban_sdk::Vec::from_array(
+                &self.env,
+                [a.into_val(&self.env), b.into_val(&self.env)],
+            ),
+        );
+        res
+    }
+    pub fn try_fn_multi(
+        &self,
+        a: &Address,
+        b: &Address,
+    ) -> Result<
+        Result<u64, <u64 as soroban_sdk::TryFromVal<soroban_sdk::Env, soroban_sdk::Val>>::Error>,
+        Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
+    > {
+        use soroban_sdk::{FromVal, IntoVal};
+        let res = self.env.try_invoke_contract(
+            &self.address,
+            &{
+                #[allow(deprecated)]
+                const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn_multi");
+                SYMBOL
+            },
+            ::soroban_sdk::Vec::from_array(
+                &self.env,
+                [a.into_val(&self.env), b.into_val(&self.env)],
+            ),
+        );
+        res
+    }
 }
 impl ContractAArgs {
     #[inline(always)]
     #[allow(clippy::unused_unit)]
     pub fn fn1<'i>(a: &'i Address) -> (&'i Address,) {
         (a,)
+    }
+    #[inline(always)]
+    #[allow(clippy::unused_unit)]
+    pub fn fn_multi<'i>(a: &'i Address, b: &'i Address) -> (&'i Address, &'i Address) {
+        (a, b)
     }
 }
 #[doc(hidden)]
@@ -114,6 +179,44 @@ pub fn __ContractA__fn1__invoke_raw(
 pub extern "C" fn __ContractA__fn1__invoke_raw_extern(arg_0: soroban_sdk::Val) -> soroban_sdk::Val {
     #[allow(deprecated)]
     __ContractA__fn1__invoke_raw(soroban_sdk::Env::default(), arg_0)
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
+#[deprecated(note = "use `ContractAClient::new(&env, &contract_id).fn_multi` instead")]
+#[allow(deprecated)]
+pub fn __ContractA__fn_multi__invoke_raw(
+    env: soroban_sdk::Env,
+    arg_0: soroban_sdk::Val,
+    arg_1: soroban_sdk::Val,
+) -> soroban_sdk::Val {
+    soroban_sdk::IntoValForContractFn::into_val_for_contract_fn(
+        <ContractA>::fn_multi(
+            <_ as soroban_sdk::unwrap::UnwrapOptimized>::unwrap_optimized(
+                <_ as soroban_sdk::TryFromValForContractFn<
+                    soroban_sdk::Env,
+                    soroban_sdk::Val,
+                >>::try_from_val_for_contract_fn(&env, &arg_0),
+            ),
+            <_ as soroban_sdk::unwrap::UnwrapOptimized>::unwrap_optimized(
+                <_ as soroban_sdk::TryFromValForContractFn<
+                    soroban_sdk::Env,
+                    soroban_sdk::Val,
+                >>::try_from_val_for_contract_fn(&env, &arg_1),
+            ),
+        ),
+        &env,
+    )
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
+#[deprecated(note = "use `ContractAClient::new(&env, &contract_id).fn_multi` instead")]
+#[export_name = "fn_multi"]
+pub extern "C" fn __ContractA__fn_multi__invoke_raw_extern(
+    arg_0: soroban_sdk::Val,
+    arg_1: soroban_sdk::Val,
+) -> soroban_sdk::Val {
+    #[allow(deprecated)]
+    __ContractA__fn_multi__invoke_raw(soroban_sdk::Env::default(), arg_0, arg_1)
 }
 pub struct ContractB;
 ///ContractBArgs is a type for building arg lists for functions defined in "ContractB".
