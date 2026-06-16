@@ -8,6 +8,7 @@ use soroban_sdk::{contract, contractimpl, Address, Env, IntoVal};
 pub struct ContractA;
 ///ContractAArgs is a type for building arg lists for functions defined in "ContractA".
 pub struct ContractAArgs;
+extern crate alloc as __ContractAClient_alloc;
 ///ContractAClient is a client for calling the contract defined in "ContractA".
 pub struct ContractAClient<'a> {
     pub env: soroban_sdk::Env,
@@ -16,6 +17,8 @@ pub struct ContractAClient<'a> {
     set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
     #[doc(hidden)]
     mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+    #[doc(hidden)]
+    authorizers: __ContractAClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
     #[doc(hidden)]
     mock_all_auths: bool,
     #[doc(hidden)]
@@ -28,6 +31,7 @@ impl<'a> ContractAClient<'a> {
             address: address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractAClient_alloc::vec::Vec::new(),
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -46,6 +50,7 @@ impl<'a> ContractAClient<'a> {
             address: self.address.clone(),
             set_auths: Some(auths),
             mock_auths: self.mock_auths.clone(),
+            authorizers: __ContractAClient_alloc::vec::Vec::new(),
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -61,6 +66,41 @@ impl<'a> ContractAClient<'a> {
             address: self.address.clone(),
             set_auths: self.set_auths.clone(),
             mock_auths: Some(mock_auths),
+            authorizers: __ContractAClient_alloc::vec::Vec::new(),
+            mock_all_auths: false,
+            allow_non_root_auth: false,
+        }
+    }
+    /// Mock authorization from `address` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
+    ///
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+        let mut authorizers = self.authorizers.clone();
+        authorizers.push(address);
+        Self {
+            env: self.env.clone(),
+            address: self.address.clone(),
+            set_auths: None,
+            mock_auths: None,
+            authorizers,
+            mock_all_auths: false,
+            allow_non_root_auth: false,
+        }
+    }
+    /// Mock authorization from `addresses` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
+    ///
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+        let mut authorizers = self.authorizers.clone();
+        authorizers.extend_from_slice(addresses);
+        Self {
+            env: self.env.clone(),
+            address: self.address.clone(),
+            set_auths: None,
+            mock_auths: None,
+            authorizers,
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -77,6 +117,7 @@ impl<'a> ContractAClient<'a> {
             address: self.address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractAClient_alloc::vec::Vec::new(),
             mock_all_auths: true,
             allow_non_root_auth: false,
         }
@@ -96,6 +137,7 @@ impl<'a> ContractAClient<'a> {
             address: self.address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractAClient_alloc::vec::Vec::new(),
             mock_all_auths: true,
             allow_non_root_auth: true,
         }
@@ -141,6 +183,11 @@ impl ContractA {
         a.require_auth();
         2
     }
+    pub fn fn_multi(a: Address, b: Address) -> u64 {
+        a.require_auth();
+        b.require_auth();
+        3
+    }
 }
 #[doc(hidden)]
 #[allow(non_snake_case)]
@@ -156,9 +203,25 @@ impl ContractA {
         *b"\0\0\0\0\0\0\0\0\0\0\0\x03fn1\0\0\0\0\x01\0\0\0\0\0\0\0\x01a\0\0\0\0\0\0\x13\0\0\0\x01\0\0\0\x06"
     }
 }
+#[doc(hidden)]
+#[allow(non_snake_case)]
+pub mod __ContractA__fn_multi__spec {
+    #[doc(hidden)]
+    #[allow(non_snake_case)]
+    #[allow(non_upper_case_globals)]
+    pub static __SPEC_XDR_FN_FN_MULTI: [u8; 64usize] = super::ContractA::spec_xdr_fn_multi();
+}
+impl ContractA {
+    #[allow(non_snake_case)]
+    pub const fn spec_xdr_fn_multi() -> [u8; 64usize] {
+        *b"\0\0\0\0\0\0\0\0\0\0\0\x08fn_multi\0\0\0\x02\0\0\0\0\0\0\0\x01a\0\0\0\0\0\0\x13\0\0\0\0\0\0\0\x01b\0\0\0\0\0\0\x13\0\0\0\x01\0\0\0\x06"
+    }
+}
 impl<'a> ContractAClient<'a> {
     pub fn fn1(&self, a: &Address) -> u64 {
         use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(&self.env, [a.into_val(&self.env)]);
         let old_auth_manager = self
             .env
             .in_contract()
@@ -171,6 +234,23 @@ impl<'a> ContractAClient<'a> {
             if let Some(mock_auths) = self.mock_auths {
                 self.env.mock_auths(mock_auths);
             }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn1",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractAClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
             if self.mock_all_auths {
                 if self.allow_non_root_auth {
                     self.env.mock_all_auths_allowing_non_root_auth();
@@ -179,7 +259,6 @@ impl<'a> ContractAClient<'a> {
                 }
             }
         }
-        use soroban_sdk::{FromVal, IntoVal};
         let res = self.env.invoke_contract(
             &self.address,
             &{
@@ -187,7 +266,7 @@ impl<'a> ContractAClient<'a> {
                 const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn1");
                 SYMBOL
             },
-            ::soroban_sdk::Vec::from_array(&self.env, [a.into_val(&self.env)]),
+            args,
         );
         if let Some(old_auth_manager) = old_auth_manager {
             self.env.host().set_auth_manager(old_auth_manager).unwrap();
@@ -202,6 +281,8 @@ impl<'a> ContractAClient<'a> {
         Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
     > {
         use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(&self.env, [a.into_val(&self.env)]);
         let old_auth_manager = self
             .env
             .in_contract()
@@ -214,6 +295,23 @@ impl<'a> ContractAClient<'a> {
             if let Some(mock_auths) = self.mock_auths {
                 self.env.mock_auths(mock_auths);
             }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn1",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractAClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
             if self.mock_all_auths {
                 if self.allow_non_root_auth {
                     self.env.mock_all_auths_allowing_non_root_auth();
@@ -222,7 +320,6 @@ impl<'a> ContractAClient<'a> {
                 }
             }
         }
-        use soroban_sdk::{FromVal, IntoVal};
         let res = self.env.try_invoke_contract(
             &self.address,
             &{
@@ -230,7 +327,130 @@ impl<'a> ContractAClient<'a> {
                 const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn1");
                 SYMBOL
             },
-            ::soroban_sdk::Vec::from_array(&self.env, [a.into_val(&self.env)]),
+            args,
+        );
+        if let Some(old_auth_manager) = old_auth_manager {
+            self.env.host().set_auth_manager(old_auth_manager).unwrap();
+        }
+        res
+    }
+    pub fn fn_multi(&self, a: &Address, b: &Address) -> u64 {
+        use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(
+            &self.env,
+            [a.into_val(&self.env), b.into_val(&self.env)],
+        );
+        let old_auth_manager = self
+            .env
+            .in_contract()
+            .not()
+            .then(|| self.env.host().snapshot_auth_manager().unwrap());
+        {
+            if let Some(set_auths) = self.set_auths {
+                self.env.set_auths(set_auths);
+            }
+            if let Some(mock_auths) = self.mock_auths {
+                self.env.mock_auths(mock_auths);
+            }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn_multi",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractAClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
+            if self.mock_all_auths {
+                if self.allow_non_root_auth {
+                    self.env.mock_all_auths_allowing_non_root_auth();
+                } else {
+                    self.env.mock_all_auths();
+                }
+            }
+        }
+        let res = self.env.invoke_contract(
+            &self.address,
+            &{
+                #[allow(deprecated)]
+                const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn_multi");
+                SYMBOL
+            },
+            args,
+        );
+        if let Some(old_auth_manager) = old_auth_manager {
+            self.env.host().set_auth_manager(old_auth_manager).unwrap();
+        }
+        res
+    }
+    pub fn try_fn_multi(
+        &self,
+        a: &Address,
+        b: &Address,
+    ) -> Result<
+        Result<u64, <u64 as soroban_sdk::TryFromVal<soroban_sdk::Env, soroban_sdk::Val>>::Error>,
+        Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
+    > {
+        use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(
+            &self.env,
+            [a.into_val(&self.env), b.into_val(&self.env)],
+        );
+        let old_auth_manager = self
+            .env
+            .in_contract()
+            .not()
+            .then(|| self.env.host().snapshot_auth_manager().unwrap());
+        {
+            if let Some(set_auths) = self.set_auths {
+                self.env.set_auths(set_auths);
+            }
+            if let Some(mock_auths) = self.mock_auths {
+                self.env.mock_auths(mock_auths);
+            }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn_multi",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractAClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
+            if self.mock_all_auths {
+                if self.allow_non_root_auth {
+                    self.env.mock_all_auths_allowing_non_root_auth();
+                } else {
+                    self.env.mock_all_auths();
+                }
+            }
+        }
+        let res = self.env.try_invoke_contract(
+            &self.address,
+            &{
+                #[allow(deprecated)]
+                const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn_multi");
+                SYMBOL
+            },
+            args,
         );
         if let Some(old_auth_manager) = old_auth_manager {
             self.env.host().set_auth_manager(old_auth_manager).unwrap();
@@ -243,6 +463,11 @@ impl ContractAArgs {
     #[allow(clippy::unused_unit)]
     pub fn fn1<'i>(a: &'i Address) -> (&'i Address,) {
         (a,)
+    }
+    #[inline(always)]
+    #[allow(clippy::unused_unit)]
+    pub fn fn_multi<'i>(a: &'i Address, b: &'i Address) -> (&'i Address, &'i Address) {
+        (a, b)
     }
 }
 #[doc(hidden)]
@@ -293,8 +518,64 @@ pub extern "C" fn __ContractA__fn1__invoke_raw_extern(arg_0: soroban_sdk::Val) -
 }
 #[doc(hidden)]
 #[allow(non_snake_case)]
+#[deprecated(note = "use `ContractAClient::new(&env, &contract_id).fn_multi` instead")]
+#[allow(deprecated)]
+pub fn __ContractA__fn_multi__invoke_raw(
+    env: soroban_sdk::Env,
+    arg_0: soroban_sdk::Val,
+    arg_1: soroban_sdk::Val,
+) -> soroban_sdk::Val {
+    soroban_sdk::IntoValForContractFn::into_val_for_contract_fn(
+        <ContractA>::fn_multi(
+            <_ as soroban_sdk::unwrap::UnwrapOptimized>::unwrap_optimized(
+                <_ as soroban_sdk::TryFromValForContractFn<
+                    soroban_sdk::Env,
+                    soroban_sdk::Val,
+                >>::try_from_val_for_contract_fn(&env, &arg_0),
+            ),
+            <_ as soroban_sdk::unwrap::UnwrapOptimized>::unwrap_optimized(
+                <_ as soroban_sdk::TryFromValForContractFn<
+                    soroban_sdk::Env,
+                    soroban_sdk::Val,
+                >>::try_from_val_for_contract_fn(&env, &arg_1),
+            ),
+        ),
+        &env,
+    )
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
+#[deprecated(note = "use `ContractAClient::new(&env, &contract_id).fn_multi` instead")]
+pub fn __ContractA__fn_multi__invoke_raw_slice(
+    env: soroban_sdk::Env,
+    args: &[soroban_sdk::Val],
+) -> soroban_sdk::Val {
+    if args.len() != 2usize {
+        {
+            ::core::panicking::panic_fmt(format_args!(
+                "invalid number of input arguments: {0} expected, got {1}",
+                2usize,
+                args.len(),
+            ));
+        };
+    }
+    #[allow(deprecated)]
+    __ContractA__fn_multi__invoke_raw(env, args[0usize], args[1usize])
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
+#[deprecated(note = "use `ContractAClient::new(&env, &contract_id).fn_multi` instead")]
+pub extern "C" fn __ContractA__fn_multi__invoke_raw_extern(
+    arg_0: soroban_sdk::Val,
+    arg_1: soroban_sdk::Val,
+) -> soroban_sdk::Val {
+    #[allow(deprecated)]
+    __ContractA__fn_multi__invoke_raw(soroban_sdk::Env::default(), arg_0, arg_1)
+}
+#[doc(hidden)]
+#[allow(non_snake_case)]
 #[allow(unused)]
-fn __ContractA____7c3764b58a7ababbe8a6b452f6a400d8ae3704b80f8c5ea1b251eebbc8698020_ctor() {
+fn __ContractA____b4aed5b60f5e9a58e3f381eadee25c8946d69e357d435c139d451064b5c1358b_ctor() {
     #[allow(unsafe_code)]
     {
         #[link_section = ".init_array"]
@@ -306,7 +587,7 @@ fn __ContractA____7c3764b58a7ababbe8a6b452f6a400d8ae3704b80f8c5ea1b251eebbc86980
             #[allow(non_snake_case)]
             extern "C" fn f() -> ::ctor::__support::CtorRetType {
                 unsafe {
-                    __ContractA____7c3764b58a7ababbe8a6b452f6a400d8ae3704b80f8c5ea1b251eebbc8698020_ctor();
+                    __ContractA____b4aed5b60f5e9a58e3f381eadee25c8946d69e357d435c139d451064b5c1358b_ctor();
                 };
                 core::default::Default::default()
             }
@@ -318,6 +599,11 @@ fn __ContractA____7c3764b58a7ababbe8a6b452f6a400d8ae3704b80f8c5ea1b251eebbc86980
             "fn1",
             #[allow(deprecated)]
             &__ContractA__fn1__invoke_raw_slice,
+        );
+        <ContractA as soroban_sdk::testutils::ContractFunctionRegister>::register(
+            "fn_multi",
+            #[allow(deprecated)]
+            &__ContractA__fn_multi__invoke_raw_slice,
         );
     }
 }
@@ -345,9 +631,9 @@ mod test_a {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 33usize,
+            start_line: 39usize,
             start_col: 8usize,
-            end_line: 33usize,
+            end_line: 39usize,
             end_col: 31usize,
             compile_fail: false,
             no_run: false,
@@ -414,9 +700,9 @@ mod test_a {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 60usize,
+            start_line: 66usize,
             start_col: 8usize,
-            end_line: 60usize,
+            end_line: 66usize,
             end_col: 27usize,
             compile_fail: false,
             no_run: false,
@@ -485,6 +771,310 @@ mod test_a {
         };
     }
     extern crate test;
+    #[rustc_test_marker = "test_a::test_with_authorize"]
+    #[doc(hidden)]
+    pub const test_with_authorize: test::TestDescAndFn = test::TestDescAndFn {
+        desc: test::TestDesc {
+            name: test::StaticTestName("test_a::test_with_authorize"),
+            ignore: false,
+            ignore_message: ::core::option::Option::None,
+            source_file: "tests/auth/src/lib.rs",
+            start_line: 103usize,
+            start_col: 8usize,
+            end_line: 103usize,
+            end_col: 27usize,
+            compile_fail: false,
+            no_run: false,
+            should_panic: test::ShouldPanic::No,
+            test_type: test::TestType::UnitTest,
+        },
+        testfn: test::StaticTestFn(
+            #[coverage(off)]
+            || test::assert_test_result(test_with_authorize()),
+        ),
+    };
+    fn test_with_authorize() {
+        let e = Env::default();
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+        let a = Address::generate(&e);
+        let r = client.authorize(&a).fn1(&a);
+        match (&r, &2) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+        match (
+            &e.auths(),
+            &<[_]>::into_vec(::alloc::boxed::box_new([(
+                a.clone(),
+                AuthorizedInvocation {
+                    function: AuthorizedFunction::Contract((
+                        contract_id.clone(),
+                        Symbol::new(&e, "fn1"),
+                        (&a,).into_val(&e),
+                    )),
+                    sub_invocations: ::alloc::vec::Vec::new(),
+                },
+            )])),
+        ) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+    }
+    extern crate test;
+    #[rustc_test_marker = "test_a::test_try_with_authorize"]
+    #[doc(hidden)]
+    pub const test_try_with_authorize: test::TestDescAndFn = test::TestDescAndFn {
+        desc: test::TestDesc {
+            name: test::StaticTestName("test_a::test_try_with_authorize"),
+            ignore: false,
+            ignore_message: ::core::option::Option::None,
+            source_file: "tests/auth/src/lib.rs",
+            start_line: 130usize,
+            start_col: 8usize,
+            end_line: 130usize,
+            end_col: 31usize,
+            compile_fail: false,
+            no_run: false,
+            should_panic: test::ShouldPanic::No,
+            test_type: test::TestType::UnitTest,
+        },
+        testfn: test::StaticTestFn(
+            #[coverage(off)]
+            || test::assert_test_result(test_try_with_authorize()),
+        ),
+    };
+    fn test_try_with_authorize() {
+        let e = Env::default();
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+        let a = Address::generate(&e);
+        let r = client.authorize(&a).try_fn1(&a);
+        match (&r.unwrap().unwrap(), &2) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+        match (
+            &e.auths(),
+            &<[_]>::into_vec(::alloc::boxed::box_new([(
+                a.clone(),
+                AuthorizedInvocation {
+                    function: AuthorizedFunction::Contract((
+                        contract_id.clone(),
+                        Symbol::new(&e, "fn1"),
+                        (&a,).into_val(&e),
+                    )),
+                    sub_invocations: ::alloc::vec::Vec::new(),
+                },
+            )])),
+        ) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+    }
+    extern crate test;
+    #[rustc_test_marker = "test_a::test_with_authorize_all"]
+    #[doc(hidden)]
+    pub const test_with_authorize_all: test::TestDescAndFn = test::TestDescAndFn {
+        desc: test::TestDesc {
+            name: test::StaticTestName("test_a::test_with_authorize_all"),
+            ignore: false,
+            ignore_message: ::core::option::Option::None,
+            source_file: "tests/auth/src/lib.rs",
+            start_line: 157usize,
+            start_col: 8usize,
+            end_line: 157usize,
+            end_col: 31usize,
+            compile_fail: false,
+            no_run: false,
+            should_panic: test::ShouldPanic::No,
+            test_type: test::TestType::UnitTest,
+        },
+        testfn: test::StaticTestFn(
+            #[coverage(off)]
+            || test::assert_test_result(test_with_authorize_all()),
+        ),
+    };
+    fn test_with_authorize_all() {
+        let e = Env::default();
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+        let a = Address::generate(&e);
+        let b = Address::generate(&e);
+        let r = client.authorize_all(&[&a, &b]).fn_multi(&a, &b);
+        match (&r, &3) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+        match (
+            &e.auths(),
+            &<[_]>::into_vec(::alloc::boxed::box_new([
+                (
+                    a.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e),
+                        )),
+                        sub_invocations: ::alloc::vec::Vec::new(),
+                    },
+                ),
+                (
+                    b.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e),
+                        )),
+                        sub_invocations: ::alloc::vec::Vec::new(),
+                    },
+                ),
+            ])),
+        ) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+    }
+    extern crate test;
+    #[rustc_test_marker = "test_a::test_with_chained_authorize"]
+    #[doc(hidden)]
+    pub const test_with_chained_authorize: test::TestDescAndFn = test::TestDescAndFn {
+        desc: test::TestDesc {
+            name: test::StaticTestName("test_a::test_with_chained_authorize"),
+            ignore: false,
+            ignore_message: ::core::option::Option::None,
+            source_file: "tests/auth/src/lib.rs",
+            start_line: 198usize,
+            start_col: 8usize,
+            end_line: 198usize,
+            end_col: 35usize,
+            compile_fail: false,
+            no_run: false,
+            should_panic: test::ShouldPanic::No,
+            test_type: test::TestType::UnitTest,
+        },
+        testfn: test::StaticTestFn(
+            #[coverage(off)]
+            || test::assert_test_result(test_with_chained_authorize()),
+        ),
+    };
+    fn test_with_chained_authorize() {
+        let e = Env::default();
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+        let a = Address::generate(&e);
+        let b = Address::generate(&e);
+        let r = client.authorize(&a).authorize(&b).fn_multi(&a, &b);
+        match (&r, &3) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+        match (
+            &e.auths(),
+            &<[_]>::into_vec(::alloc::boxed::box_new([
+                (
+                    a.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e),
+                        )),
+                        sub_invocations: ::alloc::vec::Vec::new(),
+                    },
+                ),
+                (
+                    b.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e),
+                        )),
+                        sub_invocations: ::alloc::vec::Vec::new(),
+                    },
+                ),
+            ])),
+        ) {
+            (left_val, right_val) => {
+                if !(*left_val == *right_val) {
+                    let kind = ::core::panicking::AssertKind::Eq;
+                    ::core::panicking::assert_failed(
+                        kind,
+                        &*left_val,
+                        &*right_val,
+                        ::core::option::Option::None,
+                    );
+                }
+            }
+        };
+    }
+    extern crate test;
     #[rustc_test_marker = "test_a::test_with_real_contract_auth_approve"]
     #[doc(hidden)]
     pub const test_with_real_contract_auth_approve: test::TestDescAndFn = test::TestDescAndFn {
@@ -493,9 +1083,9 @@ mod test_a {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 97usize,
+            start_line: 239usize,
             start_col: 8usize,
-            end_line: 97usize,
+            end_line: 239usize,
             end_col: 44usize,
             compile_fail: false,
             no_run: false,
@@ -584,9 +1174,9 @@ mod test_a {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 143usize,
+            start_line: 285usize,
             start_col: 8usize,
-            end_line: 143usize,
+            end_line: 285usize,
             end_col: 44usize,
             compile_fail: false,
             no_run: false,
@@ -663,6 +1253,7 @@ mod test_a {
         pub struct Contract;
         ///ContractArgs is a type for building arg lists for functions defined in "Contract".
         pub struct ContractArgs;
+        extern crate alloc as __ContractClient_alloc;
         ///ContractClient is a client for calling the contract defined in "Contract".
         pub struct ContractClient<'a> {
             pub env: soroban_sdk::Env,
@@ -671,6 +1262,8 @@ mod test_a {
             set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
             #[doc(hidden)]
             mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+            #[doc(hidden)]
+            authorizers: __ContractClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
             #[doc(hidden)]
             mock_all_auths: bool,
             #[doc(hidden)]
@@ -683,6 +1276,7 @@ mod test_a {
                     address: address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -704,6 +1298,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: Some(auths),
                     mock_auths: self.mock_auths.clone(),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -722,6 +1317,41 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: self.set_auths.clone(),
                     mock_auths: Some(mock_auths),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.push(address);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.extend_from_slice(addresses);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -738,6 +1368,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: false,
                 }
@@ -757,6 +1388,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: true,
                 }
@@ -935,6 +1567,7 @@ mod test_a {
         pub struct Contract;
         ///ContractArgs is a type for building arg lists for functions defined in "Contract".
         pub struct ContractArgs;
+        extern crate alloc as __ContractClient_alloc;
         ///ContractClient is a client for calling the contract defined in "Contract".
         pub struct ContractClient<'a> {
             pub env: soroban_sdk::Env,
@@ -943,6 +1576,8 @@ mod test_a {
             set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
             #[doc(hidden)]
             mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+            #[doc(hidden)]
+            authorizers: __ContractClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
             #[doc(hidden)]
             mock_all_auths: bool,
             #[doc(hidden)]
@@ -955,6 +1590,7 @@ mod test_a {
                     address: address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -976,6 +1612,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: Some(auths),
                     mock_auths: self.mock_auths.clone(),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -994,6 +1631,41 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: self.set_auths.clone(),
                     mock_auths: Some(mock_auths),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.push(address);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.extend_from_slice(addresses);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -1010,6 +1682,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: false,
                 }
@@ -1029,6 +1702,7 @@ mod test_a {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: true,
                 }
@@ -1378,6 +2052,7 @@ mod test_a {
 pub struct ContractB;
 ///ContractBArgs is a type for building arg lists for functions defined in "ContractB".
 pub struct ContractBArgs;
+extern crate alloc as __ContractBClient_alloc;
 ///ContractBClient is a client for calling the contract defined in "ContractB".
 pub struct ContractBClient<'a> {
     pub env: soroban_sdk::Env,
@@ -1386,6 +2061,8 @@ pub struct ContractBClient<'a> {
     set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
     #[doc(hidden)]
     mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+    #[doc(hidden)]
+    authorizers: __ContractBClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
     #[doc(hidden)]
     mock_all_auths: bool,
     #[doc(hidden)]
@@ -1398,6 +2075,7 @@ impl<'a> ContractBClient<'a> {
             address: address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractBClient_alloc::vec::Vec::new(),
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -1416,6 +2094,7 @@ impl<'a> ContractBClient<'a> {
             address: self.address.clone(),
             set_auths: Some(auths),
             mock_auths: self.mock_auths.clone(),
+            authorizers: __ContractBClient_alloc::vec::Vec::new(),
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -1431,6 +2110,41 @@ impl<'a> ContractBClient<'a> {
             address: self.address.clone(),
             set_auths: self.set_auths.clone(),
             mock_auths: Some(mock_auths),
+            authorizers: __ContractBClient_alloc::vec::Vec::new(),
+            mock_all_auths: false,
+            allow_non_root_auth: false,
+        }
+    }
+    /// Mock authorization from `address` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
+    ///
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+        let mut authorizers = self.authorizers.clone();
+        authorizers.push(address);
+        Self {
+            env: self.env.clone(),
+            address: self.address.clone(),
+            set_auths: None,
+            mock_auths: None,
+            authorizers,
+            mock_all_auths: false,
+            allow_non_root_auth: false,
+        }
+    }
+    /// Mock authorization from `addresses` for calls made through the
+    /// returned client, matching each invoked method's own arguments.
+    ///
+    /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+    pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+        let mut authorizers = self.authorizers.clone();
+        authorizers.extend_from_slice(addresses);
+        Self {
+            env: self.env.clone(),
+            address: self.address.clone(),
+            set_auths: None,
+            mock_auths: None,
+            authorizers,
             mock_all_auths: false,
             allow_non_root_auth: false,
         }
@@ -1447,6 +2161,7 @@ impl<'a> ContractBClient<'a> {
             address: self.address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractBClient_alloc::vec::Vec::new(),
             mock_all_auths: true,
             allow_non_root_auth: false,
         }
@@ -1466,6 +2181,7 @@ impl<'a> ContractBClient<'a> {
             address: self.address.clone(),
             set_auths: None,
             mock_auths: None,
+            authorizers: __ContractBClient_alloc::vec::Vec::new(),
             mock_all_auths: true,
             allow_non_root_auth: true,
         }
@@ -1530,6 +2246,11 @@ impl ContractB {
 impl<'a> ContractBClient<'a> {
     pub fn fn2(&self, a: &Address, sub: &Address) -> u64 {
         use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(
+            &self.env,
+            [a.into_val(&self.env), sub.into_val(&self.env)],
+        );
         let old_auth_manager = self
             .env
             .in_contract()
@@ -1542,6 +2263,23 @@ impl<'a> ContractBClient<'a> {
             if let Some(mock_auths) = self.mock_auths {
                 self.env.mock_auths(mock_auths);
             }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn2",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractBClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
             if self.mock_all_auths {
                 if self.allow_non_root_auth {
                     self.env.mock_all_auths_allowing_non_root_auth();
@@ -1550,7 +2288,6 @@ impl<'a> ContractBClient<'a> {
                 }
             }
         }
-        use soroban_sdk::{FromVal, IntoVal};
         let res = self.env.invoke_contract(
             &self.address,
             &{
@@ -1558,10 +2295,7 @@ impl<'a> ContractBClient<'a> {
                 const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn2");
                 SYMBOL
             },
-            ::soroban_sdk::Vec::from_array(
-                &self.env,
-                [a.into_val(&self.env), sub.into_val(&self.env)],
-            ),
+            args,
         );
         if let Some(old_auth_manager) = old_auth_manager {
             self.env.host().set_auth_manager(old_auth_manager).unwrap();
@@ -1577,6 +2311,11 @@ impl<'a> ContractBClient<'a> {
         Result<soroban_sdk::Error, soroban_sdk::InvokeError>,
     > {
         use core::ops::Not;
+        use soroban_sdk::{FromVal, IntoVal};
+        let args = ::soroban_sdk::Vec::from_array(
+            &self.env,
+            [a.into_val(&self.env), sub.into_val(&self.env)],
+        );
         let old_auth_manager = self
             .env
             .in_contract()
@@ -1589,6 +2328,23 @@ impl<'a> ContractBClient<'a> {
             if let Some(mock_auths) = self.mock_auths {
                 self.env.mock_auths(mock_auths);
             }
+            if !self.authorizers.is_empty() {
+                let mock_invoke = soroban_sdk::testutils::MockAuthInvoke {
+                    contract: &self.address,
+                    fn_name: "fn2",
+                    args: args.clone(),
+                    sub_invokes: &[],
+                };
+                let mock_auths = self
+                    .authorizers
+                    .iter()
+                    .map(|address| soroban_sdk::testutils::MockAuth {
+                        address,
+                        invoke: &mock_invoke,
+                    })
+                    .collect::<__ContractBClient_alloc::vec::Vec<_>>();
+                self.env.mock_auths(&mock_auths);
+            }
             if self.mock_all_auths {
                 if self.allow_non_root_auth {
                     self.env.mock_all_auths_allowing_non_root_auth();
@@ -1597,7 +2353,6 @@ impl<'a> ContractBClient<'a> {
                 }
             }
         }
-        use soroban_sdk::{FromVal, IntoVal};
         let res = self.env.try_invoke_contract(
             &self.address,
             &{
@@ -1605,10 +2360,7 @@ impl<'a> ContractBClient<'a> {
                 const SYMBOL: soroban_sdk::Symbol = soroban_sdk::Symbol::short("fn2");
                 SYMBOL
             },
-            ::soroban_sdk::Vec::from_array(
-                &self.env,
-                [a.into_val(&self.env), sub.into_val(&self.env)],
-            ),
+            args,
         );
         if let Some(old_auth_manager) = old_auth_manager {
             self.env.host().set_auth_manager(old_auth_manager).unwrap();
@@ -1734,9 +2486,9 @@ mod test_b {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 251usize,
+            start_line: 393usize,
             start_col: 8usize,
-            end_line: 251usize,
+            end_line: 393usize,
             end_col: 31usize,
             compile_fail: false,
             no_run: false,
@@ -1822,9 +2574,9 @@ mod test_b {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 286usize,
+            start_line: 428usize,
             start_col: 8usize,
-            end_line: 286usize,
+            end_line: 428usize,
             end_col: 27usize,
             compile_fail: false,
             no_run: false,
@@ -1925,9 +2677,9 @@ mod test_b {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 336usize,
+            start_line: 478usize,
             start_col: 8usize,
-            end_line: 336usize,
+            end_line: 478usize,
             end_col: 44usize,
             compile_fail: false,
             no_run: false,
@@ -2051,9 +2803,9 @@ mod test_b {
             ignore: false,
             ignore_message: ::core::option::Option::None,
             source_file: "tests/auth/src/lib.rs",
-            start_line: 399usize,
+            start_line: 541usize,
             start_col: 8usize,
-            end_line: 399usize,
+            end_line: 541usize,
             end_col: 44usize,
             compile_fail: false,
             no_run: false,
@@ -2147,6 +2899,7 @@ mod test_b {
         pub struct Contract;
         ///ContractArgs is a type for building arg lists for functions defined in "Contract".
         pub struct ContractArgs;
+        extern crate alloc as __ContractClient_alloc;
         ///ContractClient is a client for calling the contract defined in "Contract".
         pub struct ContractClient<'a> {
             pub env: soroban_sdk::Env,
@@ -2155,6 +2908,8 @@ mod test_b {
             set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
             #[doc(hidden)]
             mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+            #[doc(hidden)]
+            authorizers: __ContractClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
             #[doc(hidden)]
             mock_all_auths: bool,
             #[doc(hidden)]
@@ -2167,6 +2922,7 @@ mod test_b {
                     address: address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2188,6 +2944,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: Some(auths),
                     mock_auths: self.mock_auths.clone(),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2206,6 +2963,41 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: self.set_auths.clone(),
                     mock_auths: Some(mock_auths),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.push(address);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.extend_from_slice(addresses);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2222,6 +3014,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: false,
                 }
@@ -2241,6 +3034,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: true,
                 }
@@ -2419,6 +3213,7 @@ mod test_b {
         pub struct Contract;
         ///ContractArgs is a type for building arg lists for functions defined in "Contract".
         pub struct ContractArgs;
+        extern crate alloc as __ContractClient_alloc;
         ///ContractClient is a client for calling the contract defined in "Contract".
         pub struct ContractClient<'a> {
             pub env: soroban_sdk::Env,
@@ -2427,6 +3222,8 @@ mod test_b {
             set_auths: Option<&'a [soroban_sdk::xdr::SorobanAuthorizationEntry]>,
             #[doc(hidden)]
             mock_auths: Option<&'a [soroban_sdk::testutils::MockAuth<'a>]>,
+            #[doc(hidden)]
+            authorizers: __ContractClient_alloc::vec::Vec<&'a soroban_sdk::Address>,
             #[doc(hidden)]
             mock_all_auths: bool,
             #[doc(hidden)]
@@ -2439,6 +3236,7 @@ mod test_b {
                     address: address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2460,6 +3258,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: Some(auths),
                     mock_auths: self.mock_auths.clone(),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2478,6 +3277,41 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: self.set_auths.clone(),
                     mock_auths: Some(mock_auths),
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `address` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize(&self, address: &'a soroban_sdk::Address) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.push(address);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
+                    mock_all_auths: false,
+                    allow_non_root_auth: false,
+                }
+            }
+            /// Mock authorization from `addresses` for calls made through the
+            /// returned client, matching each invoked method's own arguments.
+            ///
+            /// See `soroban_sdk::Env::mock_auths` for more details and examples.
+            pub fn authorize_all(&self, addresses: &[&'a soroban_sdk::Address]) -> Self {
+                let mut authorizers = self.authorizers.clone();
+                authorizers.extend_from_slice(addresses);
+                Self {
+                    env: self.env.clone(),
+                    address: self.address.clone(),
+                    set_auths: None,
+                    mock_auths: None,
+                    authorizers,
                     mock_all_auths: false,
                     allow_non_root_auth: false,
                 }
@@ -2494,6 +3328,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: false,
                 }
@@ -2513,6 +3348,7 @@ mod test_b {
                     address: self.address.clone(),
                     set_auths: None,
                     mock_auths: None,
+                    authorizers: __ContractClient_alloc::vec::Vec::new(),
                     mock_all_auths: true,
                     allow_non_root_auth: true,
                 }
@@ -2865,6 +3701,10 @@ mod test_b {
 pub fn main() -> () {
     extern crate test;
     test::test_main_static(&[
+        &test_try_with_authorize,
+        &test_with_authorize,
+        &test_with_authorize_all,
+        &test_with_chained_authorize,
         &test_with_mock_all_auth,
         &test_with_mock_auth,
         &test_with_real_contract_auth_approve,

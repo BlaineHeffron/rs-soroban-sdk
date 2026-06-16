@@ -10,6 +10,12 @@ impl ContractA {
         a.require_auth();
         2
     }
+
+    pub fn fn_multi(a: Address, b: Address) -> u64 {
+        a.require_auth();
+        b.require_auth();
+        3
+    }
 }
 
 #[cfg(test)]
@@ -90,6 +96,142 @@ mod test_a {
                     sub_invocations: std::vec![]
                 }
             )]
+        );
+    }
+
+    #[test]
+    fn test_with_authorize() {
+        let e = Env::default();
+
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+
+        let a = Address::generate(&e);
+
+        let r = client.authorize(&a).fn1(&a);
+        assert_eq!(r, 2);
+        assert_eq!(
+            e.auths(),
+            std::vec![(
+                a.clone(),
+                AuthorizedInvocation {
+                    function: AuthorizedFunction::Contract((
+                        contract_id.clone(),
+                        Symbol::new(&e, "fn1"),
+                        (&a,).into_val(&e)
+                    )),
+                    sub_invocations: std::vec![]
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn test_try_with_authorize() {
+        let e = Env::default();
+
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+
+        let a = Address::generate(&e);
+
+        let r = client.authorize(&a).try_fn1(&a);
+        assert_eq!(r.unwrap().unwrap(), 2);
+        assert_eq!(
+            e.auths(),
+            std::vec![(
+                a.clone(),
+                AuthorizedInvocation {
+                    function: AuthorizedFunction::Contract((
+                        contract_id.clone(),
+                        Symbol::new(&e, "fn1"),
+                        (&a,).into_val(&e)
+                    )),
+                    sub_invocations: std::vec![]
+                }
+            )]
+        );
+    }
+
+    #[test]
+    fn test_with_authorize_all() {
+        let e = Env::default();
+
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+
+        let a = Address::generate(&e);
+        let b = Address::generate(&e);
+
+        let r = client.authorize_all(&[&a, &b]).fn_multi(&a, &b);
+        assert_eq!(r, 3);
+        assert_eq!(
+            e.auths(),
+            std::vec![
+                (
+                    a.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e)
+                        )),
+                        sub_invocations: std::vec![]
+                    }
+                ),
+                (
+                    b.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e)
+                        )),
+                        sub_invocations: std::vec![]
+                    }
+                )
+            ]
+        );
+    }
+
+    #[test]
+    fn test_with_chained_authorize() {
+        let e = Env::default();
+
+        let contract_id = e.register(ContractA, ());
+        let client = ContractAClient::new(&e, &contract_id);
+
+        let a = Address::generate(&e);
+        let b = Address::generate(&e);
+
+        let r = client.authorize(&a).authorize(&b).fn_multi(&a, &b);
+        assert_eq!(r, 3);
+        assert_eq!(
+            e.auths(),
+            std::vec![
+                (
+                    a.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e)
+                        )),
+                        sub_invocations: std::vec![]
+                    }
+                ),
+                (
+                    b.clone(),
+                    AuthorizedInvocation {
+                        function: AuthorizedFunction::Contract((
+                            contract_id.clone(),
+                            Symbol::new(&e, "fn_multi"),
+                            (&a, &b).into_val(&e)
+                        )),
+                        sub_invocations: std::vec![]
+                    }
+                )
+            ]
         );
     }
 
